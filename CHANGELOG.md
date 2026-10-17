@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.2
+
+- Doc changes.
+
 ## 1.5.1
 
 - The Buffs window and the log now warn when a game update breaks Woodcutter / Miner or the Parry bonus tooltip line.

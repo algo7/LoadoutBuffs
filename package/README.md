@@ -34,8 +34,8 @@ A buff gives each slot (helmet, chest, legs, cape, melee, ranged, shield) an ext
     own damage.
 - **Skills:** + or − levels for any skill.
 - **Parry bonus** (melee, ranged and shield slots, in the window's On parry group): added to the parry multiplier of
-  what you parry with, e.g. +2 turns a buckler's 2.5x into 4.5x (up to +20). The tooltip of what you parry with (your
-  shield, else your weapon) shows the new multiplier.
+  what you parry with (your shield, else your weapon), e.g. +2 turns a buckler's 2.5x into 4.5x (up to +20). Its
+  tooltip shows the new multiplier.
 - **On parry** (melee, ranged and shield slots): heal and stamina, set separately for you and for other players; heal
   for tamed creatures; and a **bubble** (the Staff of Protection's Magic barrier) for you and everyone in reach, with its
   health and time (1–10 minutes). Friends without the mod get it too.
@@ -72,17 +72,18 @@ shows them for what you wear now.
   are neither. Weapon and shield slots count only while that item is in your hands: sheathing turns them off.
 - **Your gear keeps its own effects.** A buff only adds; the same effect from your gear and the buff counts once.
 - **Parry, not block.** On-parry help needs a *perfect* block (the parry flash). A normal block never triggers it.
-  Tower shields and the Serpentscale shield can't parry, so On parry does nothing with them.
-- **On parry goes on what you parry with.** Its stats can only be set on Melee, Ranged or Shield, and count while that
-  item is in your hands: holding a sword and a shield, a parry also uses the sword's on-parry stats. A parry with empty
-  hands, a torch or a pickaxe gives none.
+  Tower shields and the Serpentscale shield can't parry, so On parry and Parry bonus do nothing with them, even with a
+  weapon in your other hand.
+- **On parry goes on what you parry with: your shield, else your weapon.** Its stats can only be set on Melee, Ranged
+  or Shield, and count while that item is in your hands: holding a sword and a shield, you parry with the shield and
+  the sword's on-parry stats add to it. A parry with empty hands, a torch or a pickaxe gives none.
 - **The bubble (if your buff has one).** The bubble is off unless you set *Bubble health* in a buff. Then a parry gives
   a bubble to everyone in reach who has none. A bubble that is still up (yours or from a real Staff of Protection) isn't
   refreshed: it stays until it breaks or runs out, and the next parry after that gives a new one. When a bubble breaks,
   the player in it gains a little Blood Magic skill, as with the staff.
 - **Armor stats on armor, block stats in your hands.** Armor, Fall damage, Regen and Resistances can only be set on
   the helmet, chest, legs or cape. Block armor and Block force can only be set on Melee, Ranged or Shield, and count while
-  that item is in your hands: holding a sword and a shield, a block also uses the sword's.
+  that item is in your hands: holding a sword and a shield, the sword's add to the shield's.
 - **Damage, classes and On hit are for weapons.** Damage %, Added damage, Woodcutter, Miner and the On hit switches
   can only be set on Melee or Ranged, and count only while that weapon is in your hands. A staff blast with Miner
   breaks every chunk of a deposit it reaches.

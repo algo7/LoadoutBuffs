@@ -2,9 +2,8 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
-using UnityEngine;
 
-// Hooks broken on purpose, for HookCheckTests and TranspilerAnchorTests. Never patched or run: the hook check reads
+// Hooks broken on purpose, for HookCheckTests. Never patched or run: the hook check reads
 // this assembly as a file and must report exactly the broken ones (each says why in a comment). They hook the fake
 // classes below, not the game, so a game update can't make these tests fail (the one game example is in
 // GameExampleHooks at the end).
@@ -91,6 +90,110 @@ namespace FakeHooks
             AccessTools.Property(typeof(FakeGame), "Anything"); // skipped: a lookup the check doesn't read
         }
 
+        // The other lookups the sibling mods use. Each fine one touches a member nothing else here does, so the test sees
+        // that this exact case was read.
+        private static void MoreNames(FieldInfo field, bool flag)
+        {
+            AccessTools.FieldRefAccess<FakeGame, int>("m_refOnly"); // fine
+            AccessTools.FieldRefAccess<FakeGame, int>("m_noSuchField"); // broken: no such field
+            AccessTools.FieldRefAccess<FakeGame, string>("m_own"); // broken: the field is an int
+            AccessTools.FieldRefAccess<FakeGame, int>("m_kind"); // broken: an enum backed by a byte
+            AccessTools.FieldRefAccess<FakeGame, int>("s_count"); // broken: a static field
+            AccessTools.FieldRefAccess<FakeGame, byte>("m_kind"); // fine: the enum's underlying type
+            AccessTools.FieldRefAccess<FakeGame, IFakeSeq<string>>("m_seq"); // fine: an interface the field's type implements
+            AccessTools.FieldRefAccess<FakeGame, IFakeSeq<int>>("m_seq"); // broken: FakeSeq<string> isn't an IFakeSeq<int>
+            AccessTools.FieldRefAccess<FakeGame, System.Array>("m_arr"); // fine
+            AccessTools.FieldRefAccess<FakeGame, FakeGameBase>("m_arr"); // broken: an array isn't its element type
+            AccessTools.FieldRefAccess<int>(typeof(FakeGame), "m_inheritedRef"); // fine: on the base type
+            AccessTools.FieldRefAccess<FakeGame, int>(new FakeGame(), "m_instOnly"); // fine: the instance form
+            AccessTools.FieldRefAccess<FakeStruct, int>("m_x"); // broken: T can't be a struct
+            AccessTools.FieldRefAccess<int>(typeof(FakeStruct), "m_x"); // broken: an instance field of a struct
+            AccessTools.FieldRefAccess<int>(typeof(FakeStruct), "s_y"); // fine: a static field of a struct
+            AccessTools.StaticFieldRefAccess<int>(typeof(FakeGame), "s_count"); // fine
+            AccessTools.StaticFieldRefAccess<FakeGame, int>("m_own"); // broken: not static
+            AccessTools.Method(typeof(FakeGame), nameof(FakeGame.Power), new[] { typeof(int) }); // fine
+            AccessTools.Method(typeof(FakeGame), nameof(FakeGame.Damage), new[] { typeof(string) }); // broken: no Damage(string)
+            AccessTools.Method(typeof(FakeGame), nameof(FakeGame.Block), System.Type.EmptyTypes); // fine
+            AccessTools.Method(typeof(FakeGame), nameof(FakeGame.Load), new[] { typeof(byte[]), typeof(List<int>) }); // fine: array and generic types
+            AccessTools.Method(typeof(FakeGame), nameof(FakeGame.Gen), null, new[] { typeof(int) }); // fine: generic, one type parameter
+            AccessTools.Method(typeof(FakeGame), nameof(FakeGame.Use), null, new[] { typeof(int) }); // broken: Use isn't generic
+            AccessTools.Method(AccessTools.TypeByName("FakeHooks.FakeOther"), nameof(FakeOther.Only)); // fine
+            AccessTools.TypeByName("FakeHooks.NoSuchType"); // broken
+            AccessTools.TypeByName("Twin"); // broken: two types are named Twin
+            AccessTools.Field(AccessTools.Inner(typeof(FakeGame), "Nested"), "m_x"); // fine
+            AccessTools.Inner(typeof(FakeGame), "NoSuchNested"); // broken
+            AccessTools.Field(flag ? typeof(FakeGame) : typeof(FakeOther), "m_own"); // skipped: which type depends on a branch
+            AccessTools.Field(AccessTools.TypeByName("FakeHooks.FakeOther") ?? typeof(FakeGame), "m_own"); // skipped: a branch (??)
+            AccessTools.Field(typeof(FakeGame[]), "m_own"); // skipped: an array type isn't read
+            AccessTools.StaticFieldRefAccess<int>(field); // skipped: a FieldInfo the check can't trace
+        }
+
+        // FieldInfo / MethodInfo from a lookup, passed on (directly or through a local set once), as the sibling mods do.
+        private static void PassedOn()
+        {
+            AccessTools.MethodDelegate<System.Action<FakeGame>>(AccessTools.Method(typeof(FakeGame), nameof(FakeGame.Deleg))); // fine
+            AccessTools.MethodDelegate<System.Func<FakeGame, int>>(AccessTools.Method(typeof(FakeGame), nameof(FakeGame.Deleg))); // broken: Deleg returns nothing
+            var deleg2 = AccessTools.Method(typeof(FakeGame), nameof(FakeGame.Deleg2));
+            if (deleg2 == null) throw new System.MissingMethodException();
+            AccessTools.MethodDelegate<System.Action<FakeGame>>(deleg2); // fine: through a local
+            var use = AccessTools.Method(typeof(FakeGame), nameof(FakeGame.Use));
+            AccessTools.MethodDelegate<System.Action<FakeGame>>(use); // broken: Use takes a float
+            AccessTools.MethodDelegate<System.Func<int>>(AccessTools.Method(typeof(FakeGame), nameof(FakeGame.StaticCount))); // fine: static
+            AccessTools.StaticFieldRefAccess<int>(AccessTools.Field(typeof(FakeGame), "m_staticOnly")); // fine
+            AccessTools.StaticFieldRefAccess<int>(AccessTools.Field(typeof(FakeGame), "m_own")); // broken: not static
+            var own = AccessTools.Field(typeof(FakeGame), "m_own");
+            AccessTools.FieldRefAccess<FakeGame, string>(own); // broken: the field is an int
+        }
+
+        // Values the check can't vouch for: written after the initializer, in a finally, through an address, generic types.
+        private static void Opaque(bool flag)
+        {
+            var later = new[] { typeof(int) };
+            later[0] = typeof(string);
+            AccessTools.Method(typeof(FakeGame), nameof(FakeGame.Power), later); // skipped: the array is written again
+            var types = new[] { typeof(int) };
+            AccessTools.Method(typeof(FakeGame), nameof(FakeGame.Power2), types); // fine: an initializer, through a local
+            var t = typeof(FakeGame);
+            try { } finally { if (flag) t = typeof(FakeOther); }
+            AccessTools.Field(t, "m_own"); // skipped: a finally block writes t
+            var u = typeof(FakeGame);
+            Retype(ref u);
+            AccessTools.Field(u, "m_own"); // skipped: its address was passed on
+            AccessTools.Field(typeof(FakeSeq<int>), "m_val"); // skipped: a generic instance
+            AccessTools.FieldRefAccess<FakeSeq<int>, object>("m_val"); // skipped: a generic instance
+            AccessTools.StaticFieldRefAccess<int>(typeof(FakeGame), "c_const"); // broken: a constant has no address
+            AccessTools.FieldRefAccess<FakeGame, int>(new FakeGame(), AccessTools.Field(typeof(FakeGame), "s_count")); // broken: static
+            AccessTools.MethodDelegate<System.Action<IFake>>(AccessTools.Method(typeof(IFake), nameof(IFake.Bar)), null, false); // broken
+            AccessTools.MethodDelegate<System.Action<FakeGame>>(AccessTools.Method(typeof(FakeGame), nameof(FakeGame.Gen))); // skipped: generic
+        }
+
+        private static void Retype(ref System.Type type) => type = typeof(FakeOther);
+
+        // Harmony APIs that look things up or patch outside AccessTools and [HarmonyPatch]: listed, never silently passed.
+        private static void Escapes(Harmony harmony)
+        {
+            Traverse.Create(new FakeGame()).Field("m_own"); // skipped twice: Create and Field
+            CodeInstruction.Call(typeof(FakeGame), nameof(FakeGame.Block)); // skipped
+            new HarmonyMethod(typeof(FakeGame), nameof(FakeGame.Block)); // skipped
+            harmony.Patch(AccessTools.Method(typeof(FakeGame), nameof(FakeGame.Block2))); // skipped (its Method is checked)
+            harmony.PatchAll(); // skipped: the check assumes PatchAll(typeof(X))
+        }
+
+        // Lookups inside try / catch, as the sibling mods guard theirs.
+        private static bool Guarded()
+        {
+            try
+            {
+                AccessTools.FieldRefAccess<FakeGame, int>("m_guarded"); // fine
+                AccessTools.FieldRefAccess<FakeGame, int>("m_noSuchGuarded"); // broken
+                return true;
+            }
+            catch (System.Exception)
+            {
+                return false;
+            }
+        }
+
         // Direct calls, as the game would make them (Mono inlines at direct calls).
         private static void Calls()
         {
@@ -130,6 +233,11 @@ namespace FakeHooks
         [HarmonyPrefix]
         private static void MissingField(object ___m_noSuchField) { }
 
+        // Broken: the field is an int.
+        [HarmonyPatch(typeof(FakeGame), nameof(FakeGame.Use))]
+        [HarmonyPrefix]
+        private static void FieldWrongType(string ___m_inherited) { }
+
         // Broken: Use has one parameter (__0).
         [HarmonyPatch(typeof(FakeGame), nameof(FakeGame.Use))]
         [HarmonyPrefix]
@@ -168,7 +276,7 @@ namespace FakeHooks
         // Fine: every kind of parameter, right.
         [HarmonyPatch(typeof(FakeGame), nameof(FakeGame.Use))]
         [HarmonyPrefix]
-        private static void Fine(FakeGame __instance, ref float v, object ___m_inherited, float __0, object __originalMethod,
+        private static void Fine(FakeGame __instance, ref float v, int ___m_inherited, float __0, object __originalMethod,
             ref bool __runOriginal, object[] __args, out int __state) => __state = 0;
 
         // Fine: a base type for __instance, object for a bool __result, a parameter by name.
@@ -239,6 +347,14 @@ namespace FakeHooks
         private static void After() { }
     }
 
+    // Broken: no [HarmonyPatch], but PatchAll(typeof(X)) still patches it, on whatever TargetMethod returns.
+    internal static class UnannotatedDynamic
+    {
+        private static MethodBase TargetMethod() => null;
+
+        private static void Postfix() { }
+    }
+
     // Broken: Harmony requires static hooks.
     [HarmonyPatch]
     internal class NotStatic
@@ -253,11 +369,28 @@ namespace FakeHooks
     internal class FakeGameBase
     {
         protected int m_inherited;
+        protected int m_inheritedRef;
     }
+
+    internal enum FakeKind : byte { One }
 
     internal class FakeGame : FakeGameBase
     {
+        private static int s_count;
+        private static int m_staticOnly;
         private int m_own;
+        private int m_refOnly;
+        private int m_instOnly;
+        private int m_guarded;
+        private const int c_const = 1;
+        private FakeKind m_kind;
+        private FakeSeq<string> m_seq;
+        private FakeGame[] m_arr;
+
+        internal class Nested
+        {
+            public int m_x;
+        }
 
         public void Damage() { }
 
@@ -274,11 +407,41 @@ namespace FakeHooks
         public float Power(int quality) => quality;
 
         public FakeSeq<string> Items() => null;
+
+        public void Load(byte[] data, List<int> sizes) { }
+
+        public void Gen<TX>() { }
+
+        public void Deleg() { }
+
+        public void Deleg2() { }
+
+        public float Power2(int quality) => quality;
+
+        public void Block2() { }
+
+        public static int StaticCount() => s_count;
     }
+
+    internal class FakeOther
+    {
+        public void Only() { }
+    }
+
+    internal struct FakeStruct
+    {
+        public int m_x;
+        public static int s_y;
+    }
+
+    internal class Twin { }
 
     internal interface IFakeSeq<T> { }
 
-    internal class FakeSeq<T> : IFakeSeq<T> { }
+    internal class FakeSeq<T> : IFakeSeq<T>
+    {
+        public T m_val;
+    }
 
     internal interface IFake
     {
@@ -326,18 +489,12 @@ namespace FakeHooks
     {
         public void Foo(int i) { }
     }
+}
 
-    // Methods without the transpilers' anchors (TranspilerAnchorTests).
-    internal static class Anchors
-    {
-        private static object s_kept;
-
-        // The set isn't stored in a local.
-        private static void SetNotStored() => new HashSet<StatusEffect>().Add(null);
-
-        // The parry effect's result is kept, not popped.
-        private static void ParryResultKept(Humanoid h) => s_kept = h.m_perfectBlockEffect.Create(Vector3.zero, Quaternion.identity);
-    }
+// A second type named Twin, for TypeByName("Twin") (its own namespace: not one of the fakes the tests check).
+namespace FakeHooksTwin
+{
+    internal class Twin { }
 }
 
 // The one fake that needs the game: a tiny method in one game DLL called from another (Mono inlines across

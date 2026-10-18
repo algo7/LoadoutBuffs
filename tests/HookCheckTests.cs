@@ -3,13 +3,13 @@ using System.Linq;
 using System.Reflection;
 
 // The hook check (HookCheck.cs) against the hooks broken on purpose (FakeHooks.cs), then against the real plugin.
-// Only HookCheck_PluginHooksMatchTheGame and Anchors_InTheGame (TranspilerAnchorTests.cs) failing means the plugin is
-// affected; the fakes hook fake classes, so a game update can't break them.
+// Only HookCheck_PluginHooksMatchTheGame failing (and, in a repo with transpilers, its anchor tests) means the plugin is
+// affected; the fakes hook fake classes, so a game update can't break them. The same file in every mod repo.
 internal static partial class Tests
 {
     private static string Metadata(string key) =>
         typeof(Tests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == key)?.Value
-        ?? throw new Exception($"no {key} in the test assembly's metadata (LoadoutBuffs.Tests.csproj)");
+        ?? throw new Exception($"no {key} in the test assembly's metadata (AssemblyMetadata in the tests' .csproj)");
 
     private static string ManagedDir => Metadata("ManagedDir");
     private static string PluginDll => Metadata("PluginDll");
@@ -34,6 +34,30 @@ internal static partial class Tests
             "Broken.Names: AccessTools.Field(typeof(FakeHooks.FakeGame), \"m_noSuchField\") not found",
             "Broken.Names: AccessTools.Method(typeof(FakeHooks.FakeGame), \"NoSuchMethod\") not found",
             "Broken.Names: AccessTools.Method(typeof(FakeHooks.FakeDerived), \"Foo\") is overloaded",
+            "Broken.MoreNames: AccessTools.FieldRefAccess<FakeHooks.FakeGame, System.Int32>(\"m_noSuchField\") not found",
+            "Broken.MoreNames: AccessTools.FieldRefAccess<FakeHooks.FakeGame, System.String>(\"m_own\"): the field is System.Int32",
+            "Broken.MoreNames: AccessTools.FieldRefAccess<FakeHooks.FakeGame, System.Int32>(\"m_kind\"): the field is FakeHooks.FakeKind",
+            "Broken.MoreNames: AccessTools.FieldRefAccess<FakeHooks.FakeGame, System.Int32>(\"s_count\"): the field is static",
+            "Broken.MoreNames: AccessTools.FieldRefAccess<FakeHooks.FakeGame, FakeHooks.IFakeSeq`1<System.Int32>>(\"m_seq\"): the field is FakeHooks.FakeSeq`1<System.String>",
+            "Broken.MoreNames: AccessTools.FieldRefAccess<FakeHooks.FakeGame, FakeHooks.FakeGameBase>(\"m_arr\"): the field is FakeHooks.FakeGame[]",
+            "Broken.MoreNames: AccessTools.FieldRefAccess<FakeHooks.FakeStruct, System.Int32>(\"m_x\"): T can't be a struct",
+            "Broken.MoreNames: AccessTools.FieldRefAccess<System.Int32>(typeof(FakeHooks.FakeStruct), \"m_x\"): an instance field of a struct",
+            "Broken.MoreNames: AccessTools.StaticFieldRefAccess<FakeHooks.FakeGame, System.Int32>(\"m_own\"): the field isn't static",
+            "Broken.MoreNames: AccessTools.Method(typeof(FakeHooks.FakeGame), \"Damage\", [System.String]) not found",
+            "Broken.MoreNames: AccessTools.Method(typeof(FakeHooks.FakeGame), \"Use\"): not generic with 1 type parameter(s)",
+            "Broken.MoreNames: AccessTools.TypeByName(\"FakeHooks.NoSuchType\") not found",
+            "Broken.MoreNames: AccessTools.TypeByName(\"Twin\") matches several types",
+            "Broken.MoreNames: AccessTools.Inner(typeof(FakeHooks.FakeGame), \"NoSuchNested\") not found",
+            "Broken.PassedOn: AccessTools.MethodDelegate<System.Func`2<FakeHooks.FakeGame,System.Int32>>: doesn't fit FakeHooks.FakeGame.Deleg",
+            "Broken.PassedOn: AccessTools.MethodDelegate<System.Action`1<FakeHooks.FakeGame>>: doesn't fit FakeHooks.FakeGame.Use",
+            "Broken.PassedOn: AccessTools.StaticFieldRefAccess<System.Int32>(FakeHooks.FakeGame.m_own): the field isn't static",
+            "Broken.PassedOn: AccessTools.FieldRefAccess<FakeHooks.FakeGame, System.String>(FakeHooks.FakeGame.m_own): the field is System.Int32",
+            "Broken.Guarded: AccessTools.FieldRefAccess<FakeHooks.FakeGame, System.Int32>(\"m_noSuchGuarded\") not found",
+            "Broken.Opaque: AccessTools.StaticFieldRefAccess<System.Int32>(typeof(FakeHooks.FakeGame), \"c_const\"): the field is a constant",
+            "Broken.Opaque: AccessTools.FieldRefAccess<FakeHooks.FakeGame, System.Int32>(FakeHooks.FakeGame.s_count): the field is static",
+            "Broken.Opaque: AccessTools.MethodDelegate on FakeHooks.IFake.Bar: an interface method needs virtualCall: true",
+            "UnannotatedDynamic: [HarmonyTargetMethod] / TargetMethod(s) isn't read by the hook check",
+            "Parameters.FieldWrongType: ___m_inherited is System.String, the field is System.Int32",
             "Parameters.WrongName: parameter wrongName isn't one of FakeHooks.FakeGame.Use's",
             "Parameters.WrongType: parameter v is System.Int32, FakeHooks.FakeGame.Use's is System.Single",
             "Parameters.ResultOfVoid: __result, but FakeHooks.FakeGame.Use returns nothing",
@@ -69,10 +93,50 @@ internal static partial class Tests
                      "FakeHooks.FakeGame.m_own", "FakeHooks.FakeGame.m_inherited",
                      "FakeHooks.FakeGame.Use", "FakeHooks.FakeGame.Have", "FakeHooks.FakeGame.Power", // Parameters.Fine / FineLoose / PassThrough
                      "FakeHooks.FakeGame.Items", "FakeHooks.FakeGame.Tiny", "FakeHooks.FakeVirtual.Baz", // InterfaceResult, ReverseTiny, Virtual
+                     // Broken.MoreNames / PassedOn: members only those cases touch
+                     "FakeHooks.FakeGame.m_refOnly", "FakeHooks.FakeGame.m_inheritedRef", "FakeHooks.FakeGame.m_instOnly",
+                     "FakeHooks.FakeGame.m_kind", "FakeHooks.FakeGame.m_seq", "FakeHooks.FakeGame.m_arr", "FakeHooks.FakeStruct.s_y",
+                     "FakeHooks.FakeGame.Power(System.Int32)", "FakeHooks.FakeGame.Block()",
+                     "FakeHooks.FakeGame.Load(System.Byte[], System.Collections.Generic.List`1<System.Int32>)", "FakeHooks.FakeGame.Gen",
+                     "FakeHooks.FakeOther", "FakeHooks.FakeOther.Only", "FakeHooks.FakeGame.Nested", "FakeHooks.FakeGame.Nested.m_x",
+                     "FakeHooks.FakeGame.Deleg as System.Action`1<FakeHooks.FakeGame>",
+                     "FakeHooks.FakeGame.Deleg2 as System.Action`1<FakeHooks.FakeGame>",
+                     "FakeHooks.FakeGame.StaticCount as System.Func`1<System.Int32>",
+                     "FakeHooks.FakeGame.m_staticOnly as System.Int32", "FakeHooks.FakeGame.m_guarded",
+                     "FakeHooks.FakeGame.Power2(System.Int32)", "FakeHooks.FakeGame.Block2",
                  })
             True(report.Checked.Contains(fine), $"checked: {fine} (got {string.Join(", ", report.Checked)})");
-        Eq("Broken.Names: AccessTools.Field with a name built at runtime (or arguments the check doesn't read) | " +
-           "Broken.Names: AccessTools.Property isn't read by the hook check", string.Join(" | ", report.Skipped), "skipped");
+        Eq(string.Join(" | ", new[]
+           {
+               "Broken.Names: AccessTools.Field with a name built at runtime (or arguments the check doesn't read)",
+               "Broken.Names: AccessTools.Property isn't read by the hook check",
+               "Broken.MoreNames: AccessTools.Field with arguments that branch (?:, ??)",
+               "Broken.MoreNames: AccessTools.Field with arguments that branch (?:, ??)",
+               "Broken.MoreNames: AccessTools.Field with a name built at runtime (or arguments the check doesn't read)",
+               "Broken.MoreNames: AccessTools.StaticFieldRefAccess with a name built at runtime (or arguments the check doesn't read)",
+               "Broken.Opaque: AccessTools.Method with a name built at runtime (or arguments the check doesn't read)",
+               "Broken.Opaque: AccessTools.Field with a name built at runtime (or arguments the check doesn't read)",
+               "Broken.Opaque: AccessTools.Field with a name built at runtime (or arguments the check doesn't read)",
+               "Broken.Opaque: AccessTools.Field with a name built at runtime (or arguments the check doesn't read)",
+               "Broken.Opaque: AccessTools.FieldRefAccess with a name built at runtime (or arguments the check doesn't read)",
+               "Broken.Opaque: AccessTools.MethodDelegate on a generic method",
+               "Broken.Escapes: Traverse.Create isn't read by the hook check",
+               "Broken.Escapes: Traverse.Field isn't read by the hook check",
+               "Broken.Escapes: CodeInstruction.Call isn't read by the hook check",
+               "Broken.Escapes: HarmonyMethod..ctor isn't read by the hook check",
+               "Broken.Escapes: Harmony.Patch isn't read by the hook check",
+               "Broken.Escapes: Harmony.PatchAll isn't read by the hook check",
+           }), string.Join(" | ", report.Skipped), "skipped");
+    }
+
+    // The guard: every [HarmonyPatch] hook and every AccessTools call the check finds must end up checked, reported or
+    // skipped, so a form it stops reading can't make it pass by checking nothing.
+    private static void Test_HookCheck_EveryHookAndLookupIsRead()
+    {
+        var report = FakeReport();
+        Eq("", string.Join(" | ", report.Problems.Where(p => p.Contains("the hook check didn't read"))), "unread");
+        True(report.HooksSeen > 30 && report.LookupsSeen > 50, $"seen: {report.HooksSeen} hooks, {report.LookupsSeen} lookups");
+        Eq("Broken.Missing", HookCheck.Unread(new[] { "Broken.Missing", "Broken.Tiny" }, new[] { "Broken.Tiny" }).Single(), "Unread");
     }
 
     // The one self-test that uses the game (calls between game DLLs can't be faked): if it fails, the plugin's hooks are
@@ -91,16 +155,6 @@ internal static partial class Tests
         Eq(0, report.Problems.Count, "hook problems (game update?):\n  " + string.Join("\n  ", report.Problems));
         // Every lookup read: a new one the check can't read must be taught to it (or the name made fixed).
         Eq(0, report.Skipped.Count, "skipped:\n  " + string.Join("\n  ", report.Skipped));
-        // One known target per hook class, plus fixed names: if the check stops recognizing how the plugin names its
-        // hooks, it fails here instead of checking nothing.
-        foreach (var known in new[]
-                 {
-                     "Humanoid.UpdateEquipmentStatusEffects", "Humanoid.BlockAttack", "ItemDrop.ItemData.GetBaseBlockPower(System.Int32)",
-                     "ItemDrop.ItemData.AddBlockTooltip", "ItemDrop.ItemData.GetDamage(System.Int32, System.Single)", "Player.UseEitr(System.Single)",
-                     "Humanoid.StartAttack(Character, System.Boolean)", "Projectile.OnHit", "WearNTear.Damage", "TreeBase.Damage",
-                     "InventoryGui.Show", "ObjectDB.Awake", "Humanoid.m_leftItem", "Humanoid.m_perfectBlockEffect", "Projectile.m_originalHitData",
-                 })
-            True(report.Checked.Contains(known), $"checked: {known} (got {string.Join(", ", report.Checked)})");
         System.Console.WriteLine($"  hook check: {report.Checked.Distinct().Count()} game members checked in {System.IO.Path.GetFullPath(PluginDll)}");
     }
 

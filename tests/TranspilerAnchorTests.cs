@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
+using UnityEngine;
 
 // The spots the two transpilers insert code at, found with the same rules as BundlePatches.UpdateEquipmentStatusEffects
 // and BundleParryPatches.BlockAttack: change both together. A game update that moves them fails here, not in game.
@@ -53,7 +55,22 @@ internal static partial class Tests
     private static void Test_Anchors_MissingOnesAreSeen()
     {
         var tests = typeof(Tests).Assembly.Location;
-        True(!SetAnchor(HookCheck.Method(tests, "FakeHooks.Anchors", "SetNotStored")), "a set that isn't stored");
-        True(!ParryAnchor(HookCheck.Method(tests, "FakeHooks.Anchors", "ParryResultKept")), "a parry effect result that isn't popped");
+        True(!SetAnchor(HookCheck.Method(tests, "AnchorFakes.Anchors", "SetNotStored")), "a set that isn't stored");
+        True(!ParryAnchor(HookCheck.Method(tests, "AnchorFakes.Anchors", "ParryResultKept")), "a parry effect result that isn't popped");
+    }
+}
+
+namespace AnchorFakes
+{
+    // Methods without the transpilers' anchors.
+    internal static class Anchors
+    {
+        private static object s_kept;
+
+        // The set isn't stored in a local.
+        private static void SetNotStored() => new HashSet<StatusEffect>().Add(null);
+
+        // The parry effect's result is kept, not popped.
+        private static void ParryResultKept(Humanoid h) => s_kept = h.m_perfectBlockEffect.Create(Vector3.zero, Quaternion.identity);
     }
 }

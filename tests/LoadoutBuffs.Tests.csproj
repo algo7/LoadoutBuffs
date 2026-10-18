@@ -4,6 +4,8 @@
     Runs the game-independent bundle logic (file parsing, rules, stats, parry math) against the
     game's own types from assembly_valheim.dll, outside the game. Anything that needs a live
     Unity engine (ObjectDB, StatusEffect assets, Harmony patches) is tested in-game; see README.
+    The hook check (HookCheck.cs) reads the built plugin DLL and the game DLLs as files (Mono.Cecil):
+    `make test` builds the plugin first.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -15,7 +17,14 @@
     <NoWarn>$(NoWarn);NU1701;MSB3277</NoWarn>
     <ValheimDir Condition="'$(ValheimDir)' == ''">$(HOME)/.local/share/Steam/steamapps/common/Valheim</ValheimDir>
     <ManagedDir Condition="'$(ManagedDir)' == ''">$(ValheimDir)/valheim_Data/Managed</ManagedDir>
+    <PluginDll Condition="'$(PluginDll)' == ''">$(MSBuildProjectDirectory)/../bin/$(Configuration)/LoadoutBuffs.dll</PluginDll>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Read by HookCheckTests: where the game DLLs and the built plugin are. -->
+    <AssemblyMetadata Include="ManagedDir" Value="$(ManagedDir)" />
+    <AssemblyMetadata Include="PluginDll" Value="$(PluginDll)" />
+  </ItemGroup>
 
   <ItemGroup>
     <Compile Include="*.cs" />
@@ -30,6 +39,11 @@
 
   <ItemGroup>
     <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+    <!-- The plugin's Harmony (HarmonyX via BepInEx.Core, the same version as LoadoutBuffs.csproj, so Dependabot moves
+         both together), for FakeHooks.cs: real attributes and AccessTools calls. ExcludeAssets="build": its targets
+         file keeps Mono.Cecil (and Harmony) out of the output, right for a plugin, not for this program. -->
+    <PackageReference Include="BepInEx.Core" Version="5.4.21" ExcludeAssets="build" />
   </ItemGroup>
 
   <ItemGroup>
@@ -38,6 +52,9 @@
     </Reference>
     <Reference Include="assembly_utils">
       <HintPath>$(ManagedDir)/assembly_utils.dll</HintPath>
+    </Reference>
+    <Reference Include="assembly_guiutils">
+      <HintPath>$(ManagedDir)/assembly_guiutils.dll</HintPath>
     </Reference>
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(ManagedDir)/UnityEngine.CoreModule.dll</HintPath>

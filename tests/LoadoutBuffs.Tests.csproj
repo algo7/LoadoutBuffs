@@ -38,7 +38,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.1" />
     <PackageReference Include="Mono.Cecil" Version="0.11.6" />
     <!-- The plugin's Harmony (HarmonyX via BepInEx.Core, the same version as LoadoutBuffs.csproj, so Dependabot moves
          both together), for FakeHooks.cs: real attributes and AccessTools calls. ExcludeAssets="build": its targets

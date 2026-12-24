@@ -3,7 +3,7 @@
   "isRoot": true,
   "tools": {
     "dotnet-ilrepack": {
-      "version": "2.0.48",
+      "version": "2.0.49",
       "commands": [
         "ilrepack"
       ],
